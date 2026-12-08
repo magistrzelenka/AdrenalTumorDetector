@@ -157,6 +157,9 @@ def _normalize_state_dict(raw) -> dict:
         key = k
         if key.startswith("module."):
             key = key[len("module.") :]
+        # Fine-tuned diagnosis checkpoints store the 3D ResNet under backbone.*
+        if key.startswith("backbone."):
+            key = key[len("backbone.") :]
         # MedicalNet segmentation head is unused for classification
         if key.startswith("conv_seg"):
             continue
