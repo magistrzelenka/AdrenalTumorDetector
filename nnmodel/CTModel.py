@@ -143,7 +143,9 @@ class CTModel(BaseNNModel):
                 self.model_classification.diagnosis_loaded
                 and self.label_name in (CLASS_NAMES[0], CLASS_NAMES[2])
             ):
-                roi_tensor = self.model_classification.prepare_roi_tensor(self.video_with_mask)
+                roi_tensor = self.model_classification.prepare_roi_tensor(
+                    self.video_with_mask, phenotype=self.label_name
+                )
                 diagnosis = self.model_classification.predict_diagnosis(
                     roi_tensor, self.label_name
                 )

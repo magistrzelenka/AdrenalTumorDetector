@@ -21,3 +21,10 @@ MALIGNANT_MODEL_PATH = './model_files/stage2_malignant.pth'
 BENIGN_LEVEL1_PATH = './model_files/stage1_best.pth'
 BENIGN_LEVEL2_SOLID_PATH = './model_files/stage2_solid_best.pth'
 BENIGN_LEVEL2_CYSTIC_PATH = './model_files/stage2_cystic_best.pth'
+
+# Diagnosis ROI matches training: 100x100, train-set intensity clip, per-volume z-score.
+DIAGNOSIS_SPATIAL_SIZE = (100, 100)
+MALIGNANT_CLIP_LOW = 1.3590204517299753e-08
+MALIGNANT_CLIP_HIGH = 0.7881185564398763
+BENIGN_CLIP_LOW = 1.3590204517299753e-08
+BENIGN_CLIP_HIGH = 0.8589640602469443

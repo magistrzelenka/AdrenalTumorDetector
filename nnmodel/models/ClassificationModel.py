@@ -14,6 +14,8 @@ from nnmodel.models.MedicalNetResNet import (
 )
 from nnmodel.models.Simple3DCNN import Simple3DCNN
 from nnmodel.settings import (
+    BENIGN_CLIP_HIGH,
+    BENIGN_CLIP_LOW,
     BENIGN_LEVEL1_CLASS_NAMES,
     BENIGN_LEVEL1_PATH,
     BENIGN_LEVEL2_CYSTIC_CLASS_NAMES,
@@ -21,7 +23,10 @@ from nnmodel.settings import (
     BENIGN_LEVEL2_SOLID_CLASS_NAMES,
     BENIGN_LEVEL2_SOLID_PATH,
     CLASS_NAMES,
+    DIAGNOSIS_SPATIAL_SIZE,
     MALIGNANT_CLASS_NAMES,
+    MALIGNANT_CLIP_HIGH,
+    MALIGNANT_CLIP_LOW,
     MALIGNANT_MODEL_PATH,
     MEDICALNET_WEIGHTS_PATH,
     settings,
@@ -231,12 +236,36 @@ class ClassificationModel(BaseNNModel):
 
         return videos_mult_mask
 
+    def _clip_params_for_phenotype(self, phenotype: Optional[str]) -> tuple[float, float]:
+        if phenotype == CLASS_NAMES[2]:
+            return MALIGNANT_CLIP_LOW, MALIGNANT_CLIP_HIGH
+        return BENIGN_CLIP_LOW, BENIGN_CLIP_HIGH
+
+    def _clip_scale(self, vol: np.ndarray, p_low: float, p_high: float) -> np.ndarray:
+        x = vol.astype(np.float32)
+        if x.max() > 1.0:
+            x = x / 255.0
+        x = np.clip(x, p_low, p_high)
+        x = (x - p_low) / max(p_high - p_low, 1e-6)
+        return np.clip(x, 0.0, 1.0)
+
+    def _per_volume_zscore(self, tensor: torch.Tensor) -> torch.Tensor:
+        mean = tensor.mean()
+        std = torch.clamp(tensor.std(unbiased=False), min=1e-5)
+        z = (tensor - mean) / (std + 1e-6)
+        return torch.clamp(z, -5.0, 5.0)
+
     def prepare_roi_tensor(
         self,
         volume: np.ndarray,
-        spatial_size: tuple = (112, 112),
+        spatial_size: tuple = DIAGNOSIS_SPATIAL_SIZE,
+        phenotype: Optional[str] = None,
     ) -> torch.Tensor:
-        """Convert grayscale ROI (T,H,W) to MedicalNet input (1, 1, T, H, W)."""
+        """Convert grayscale ROI (T,H,W) to MedicalNet input (1, 1, T, H, W).
+
+        Matches diagnosis training: resize to 100x100, /255, train-set clip,
+        then per-volume z-score.
+        """
         if volume is None or volume.size == 0:
             raise ValueError("Empty ROI volume")
 
@@ -252,10 +281,11 @@ class ClassificationModel(BaseNNModel):
                 ).astype(np.float32)
             vol = resized
 
-        if vol.max() > 1.0:
-            vol = vol / 255.0
+        p_low, p_high = self._clip_params_for_phenotype(phenotype)
+        vol = self._clip_scale(vol, p_low, p_high)
 
-        tensor = torch.from_numpy(vol).float()  # T,H,W
+        tensor = torch.from_numpy(np.ascontiguousarray(vol)).float()  # T,H,W
+        tensor = self._per_volume_zscore(tensor)
         tensor = tensor.unsqueeze(0).unsqueeze(0)  # 1,1,T,H,W (MedicalNet: 1 channel)
         return tensor.to(self.device)
 

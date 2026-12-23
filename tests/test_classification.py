@@ -51,7 +51,9 @@ def test_soft_voting_and_phenotype_predict(mock_diagnosis_classifier, sample_roi
 
 
 def test_predict_malignant(mock_diagnosis_classifier, sample_roi_53):
-    roi = mock_diagnosis_classifier.prepare_roi_tensor(sample_roi_53)
+    roi = mock_diagnosis_classifier.prepare_roi_tensor(
+        sample_roi_53, phenotype="Malignant"
+    )
     result = mock_diagnosis_classifier.predict_malignant(roi)
     assert result["diagnosis_name"] in (
         "Adrenocortical Carcinoma",
@@ -62,7 +64,9 @@ def test_predict_malignant(mock_diagnosis_classifier, sample_roi_53):
 
 
 def test_predict_benign_cascade_solid(mock_diagnosis_classifier, sample_roi_53):
-    roi = mock_diagnosis_classifier.prepare_roi_tensor(sample_roi_53)
+    roi = mock_diagnosis_classifier.prepare_roi_tensor(
+        sample_roi_53, phenotype="Benign"
+    )
     result = mock_diagnosis_classifier.predict_benign(roi)
     assert result["level1_name"] == "Solid"
     assert result["diagnosis_name"] in ("Adenoma", "Nodular Hyperplasia")
@@ -74,7 +78,9 @@ def test_predict_benign_cascade_solid(mock_diagnosis_classifier, sample_roi_53):
 def test_predict_benign_cascade_cystic(mock_diagnosis_classifier, sample_roi_53):
     # Force level1 -> Cystic/Lipomatous
     mock_diagnosis_classifier.benign_l1 = type(mock_diagnosis_classifier.benign_l1)(prefer_class=1)
-    roi = mock_diagnosis_classifier.prepare_roi_tensor(sample_roi_53)
+    roi = mock_diagnosis_classifier.prepare_roi_tensor(
+        sample_roi_53, phenotype="Benign"
+    )
     result = mock_diagnosis_classifier.predict_benign(roi)
     assert result["level1_name"] == "Cystic/Lipomatous"
     assert result["diagnosis_name"] in ("Cyst", "Myelolipoma")
@@ -82,7 +88,9 @@ def test_predict_benign_cascade_cystic(mock_diagnosis_classifier, sample_roi_53)
 
 
 def test_predict_diagnosis_routes(mock_diagnosis_classifier, sample_roi_53):
-    roi = mock_diagnosis_classifier.prepare_roi_tensor(sample_roi_53)
+    roi = mock_diagnosis_classifier.prepare_roi_tensor(
+        sample_roi_53, phenotype="Benign"
+    )
     benign = mock_diagnosis_classifier.predict_diagnosis(roi, "Benign")
     malignant = mock_diagnosis_classifier.predict_diagnosis(roi, "Malignant")
     indeterminate = mock_diagnosis_classifier.predict_diagnosis(roi, "Indeterminate")
@@ -96,4 +104,17 @@ def test_prepare_roi_tensor_shape(mock_diagnosis_classifier, sample_roi_53):
     assert tensor.shape[0] == 1
     assert tensor.shape[1] == 1  # MedicalNet: single CT channel
     assert tensor.shape[2] == 53
-    assert tensor.shape[3:] == (112, 112)
+    assert tensor.shape[3:] == (100, 100)
+
+
+def test_prepare_roi_tensor_zscore(mock_diagnosis_classifier, sample_roi_53):
+    tensor = mock_diagnosis_classifier.prepare_roi_tensor(
+        sample_roi_53, phenotype="Malignant"
+    )
+    values = tensor[0, 0]
+    assert tensor.shape == (1, 1, 53, 100, 100)
+    assert torch.isfinite(values).all()
+    assert abs(float(values.mean())) < 1e-5
+    assert abs(float(values.std(unbiased=False)) - 1.0) < 1e-4
+    assert float(values.min()) >= -5.0
+    assert float(values.max()) <= 5.0
