@@ -12,9 +12,27 @@
 
 Инстансы с пустой маской (`mask_voxels == 0`) исключаются. Все доступные фазы одного очага считаются отдельными примерами. Patient-level split берётся из CSV, утечки по пациенту нет.
 
-## Диагнозы
+## Данные
 
-Источник данных: `CT_mephi_newdata/data/kaggle` — маски радиологов, `instances.csv`, готовый patient-level split seed 42 (train 122 / val 41 / test 42). Данные в этот репозиторий не копируются.
+Датасет: [CT_adrenal_mephi](https://www.kaggle.com/datasets/kukhtikov8/ct-adrenal-mephi)
+
+В архиве каталог `kaggle/`:
+
+```
+kaggle/
+├── instances.csv
+├── patients.csv
+├── README.md
+└── videos/
+    └── <folder>/
+        ├── *.mp4                  # сканы, обычно 160×512×512
+        └── <lesion_id>_<phenotype>_<diagnosis>/
+            └── *_MASK_*.mp4       # маски радиологов
+```
+
+`instances.csv`: `instance_id`, `lesion_id`, `patient_id`, `folder`, `split`, `phase`, `diagnosis`, `phenotype`, `scan_mp4`, `mask_mp4`, `mask_voxels`, …
+
+Пути в CSV относительные, например `videos/001/ID1_ARTERIAL_SE6.mp4`. Маски бинаризуются порогом `>= 128`. Данные в этот репозиторий не копируются.
 
 Число инстансов (очаг × фаза):
 
@@ -29,6 +47,18 @@
 | `carcinoma` | 121 |
 | `indeterminate` | 129 |
 
+Split seed 42: train 122 / val 41 / test 42 пациента.
+
+## Как подключить датасет на Kaggle
+
+1. Создайте notebook и включите GPU.
+2. Справа откройте **Add Input**.
+3. Найдите `CT_adrenal_mephi` / `kukhtikov8/ct-adrenal-mephi` и добавьте датасет.
+4. После монтирования файлы обычно лежат в `/kaggle/input/ct-adrenal-mephi/kaggle/`.
+5. Загрузите `notebooks/train_diagnosis_ovr.ipynb` и выполните все ячейки.
+
+Ноутбук сам ищет `instances.csv` в `/kaggle/input/ct-adrenal-mephi` и во вложенном `kaggle/`. Артефакты на Kaggle пишутся в `/kaggle/working/artifacts/`.
+
 ## Состав каталога
 
 ```
@@ -40,12 +70,7 @@ AdrenalDiagnosisOvR/
     └── train_diagnosis_ovr.ipynb
 ```
 
-Артефакты обучения пишутся в `AdrenalDiagnosisOvR/artifacts/` и в git не входят:
-
-- `artifacts/roi_cache/`
-- `artifacts/models/r3d18_<diagnosis>_best.pth`
-- `artifacts/metrics/<diagnosis>.json`
-- сводная таблица по всем диагнозам
+Локальные артефакты пишутся в `AdrenalDiagnosisOvR/artifacts/` и в git не входят.
 
 ## Установка
 
@@ -57,17 +82,12 @@ source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-В корневом `requirements.txt` каскада уже есть torch, torchvision, opencv, numpy, pandas и scikit-image. Для ноутбука дополнительно нужны scikit-learn, matplotlib, tqdm и jupyter — они перечислены в `AdrenalDiagnosisOvR/requirements.txt`.
-
-## Как запустить ноутбук
+## Как запустить ноутбук локально
 
 Путь к данным:
 
+- `ADRENAL_KAGGLE_DIR` или `DATA_DIR` — каталог с `instances.csv` или его родитель
 - локально: `C:\Users\kkukh\CursorProjects\CT_mephi_newdata\data\kaggle`
-- переменные окружения `ADRENAL_KAGGLE_DIR` или `DATA_DIR`, если Windows-путь недоступен
-- на Kaggle: поиск `instances.csv` в `/kaggle/input`
-
-Запуск из `AdrenalDiagnosisOvR/`:
 
 ```bash
 jupyter notebook notebooks/train_diagnosis_ovr.ipynb
