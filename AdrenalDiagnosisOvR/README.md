@@ -54,10 +54,50 @@ Split seed 42: train 122 / val 41 / test 42 пациента.
 1. Создайте notebook и включите GPU.
 2. Справа откройте **Add Input**.
 3. Найдите `CT_adrenal_mephi` / `kukhtikov8/ct-adrenal-mephi` и добавьте датасет.
-4. После монтирования файлы обычно лежат в `/kaggle/input/ct-adrenal-mephi/kaggle/`.
+4. После монтирования файлы обычно лежат в `/kaggle/input/ct-adrenal-mephi/kaggle/` или `/kaggle/input/datasets/kukhtikov8/ct-adrenal-mephi/kaggle/`.
 5. Загрузите `notebooks/train_diagnosis_ovr.ipynb` и выполните все ячейки.
 
-Ноутбук сам ищет `instances.csv` в `/kaggle/input/ct-adrenal-mephi` и во вложенном `kaggle/`. Артефакты на Kaggle пишутся в `/kaggle/working/artifacts/`.
+Ноутбук сам ищет `instances.csv` у `kukhtikov8/ct-adrenal-mephi`. Артефакты на Kaggle пишутся в `/kaggle/working/artifacts/`.
+
+## Один диагноз за сессию
+
+По умолчанию ноутбук учит только `adenoma`. Так безопаснее для лимита RAM сессии Kaggle.
+
+В первой кодовой ячейке:
+
+```python
+TRAIN_DIAGNOSIS = "adenoma"   # любой из 8 диагнозов
+# TRAIN_DIAGNOSIS = "cyst"
+# TRAIN_DIAGNOSIS = "all"     # все 8 подряд, только если сессия выдерживает
+RESUME = True
+```
+
+То же можно задать переменной окружения `ADRENAL_TRAIN_DIAGNOSIS`. Несколько диагнозов через запятую: `adenoma,cyst`.
+
+`BATCH_SIZE = 4`, `pin_memory` выключен. После проверки одного инстанса `sample_scan` и `sample_mask` удаляются. После каждого диагноза модель снимается с памяти.
+
+## Как продолжить после обрыва ядра
+
+После каждой эпохи пишутся:
+
+- `artifacts/models/r3d18_<diagnosis>_last.pth` — веса, optimizer, номер эпохи, patience, history
+- `artifacts/models/r3d18_<diagnosis>_best.pth` — лучший val F1 положительного класса
+- `artifacts/metrics/<diagnosis>_history.json` — loss, val-метрики, RAM/VRAM
+
+`RESUME = True` по умолчанию. Если last-checkpoint есть в `artifacts/models/`, обучение продолжается со следующей эпохи.
+
+На Kaggle `/kaggle/working` пропадает вместе с сессией. Чтобы продолжить в новой сессии:
+
+1. Сохраните output предыдущего notebook version.
+2. Добавьте этот output через **Add Input**.
+3. Снова добавьте датасет `kukhtikov8/ct-adrenal-mephi`.
+4. Запустите ноутбук с тем же `TRAIN_DIAGNOSIS`. Он найдёт `r3d18_<diagnosis>_last.pth` во входе.
+
+Можно указать каталог явно: `ADRENAL_RESUME_DIR=/kaggle/input/<saved-output>/artifacts/models`.
+
+Чтобы начать диагноз заново, удалите его last/best checkpoint или задайте `ADRENAL_RESUME=0`.
+
+Финальные val/test и confusion matrix считаются с `*_best.pth`, не с последней эпохи.
 
 ## Состав каталога
 
@@ -98,5 +138,3 @@ jupyter notebook notebooks/train_diagnosis_ovr.ipynb
 ```bash
 jupyter nbconvert --to notebook --execute notebooks/train_diagnosis_ovr.ipynb --output train_diagnosis_ovr.executed.ipynb
 ```
-
-Ноутбук последовательно обучает все 8 моделей и сохраняет веса и метрики в `artifacts/`.
