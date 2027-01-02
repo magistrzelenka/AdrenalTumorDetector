@@ -1,0 +1,27 @@
+# Training artifacts, ROI cache, metrics
+artifacts/
+
+# Caches
+__pycache__/
+*.py[cod]
+*$py.class
+.ipynb_checkpoints/
+.cache/
+.pytest_cache/
+.mypy_cache/
+
+# Model weights
+*.pth
+*.pt
+*.ckpt
+*.onnx
+weights/
+
+# Secrets
+.env
+.env.*
+
+# Virtual environments
+.venv/
+venv/
+env/
